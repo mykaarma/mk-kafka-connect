@@ -79,10 +79,13 @@ public class DealerSubscriptionFilter<R extends ConnectRecord<R>> implements Tra
   private volatile SubscriptionClient.Snapshot snapshot;
   /** True while the last load or poll failed: records pass unfiltered. */
   private volatile boolean failOpen;
-  private ScheduledExecutorService poller;
+  /** Package-private for the reconfigure test. */
+  ScheduledExecutorService poller;
 
   @Override
   public void configure(Map<String, ?> configs) {
+    // The runtime may configure the same instance again on a config change: stop the old poller.
+    close();
     AbstractConfig config = new AbstractConfig(CONFIG_DEF, configs);
     dealerField = config.getString(DEALER_FIELD_CONFIG);
     dataTypeField = config.getString(DATA_TYPE_FIELD_CONFIG);

@@ -2,6 +2,7 @@ package com.mykaarma.kafka.connect.smt;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -12,6 +13,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.connect.data.Schema;
@@ -219,6 +221,20 @@ public class DealerSubscriptionFilterTest {
     smt.poll();
     assertNull(smt.apply(record(event("nobody", "CUSTOMER", "pointintime"))));
     assertNotNull(smt.apply(record(event("d1", "CUSTOMER", "pointintime"))));
+  }
+
+  /**
+   * Confluent's SMT runtime can call configure() again on the same instance when the connector
+   * config changes. The poller of the earlier configure() must stop, or every reconfigure adds one
+   * more poller for as long as the runtime lives.
+   */
+  @Test
+  public void reconfiguringStopsThePollerOfTheEarlierConfigure() {
+    smt.configure(config());
+    ScheduledExecutorService first = smt.poller;
+    smt.configure(config());
+    assertTrue(first.isShutdown());
+    assertNotSame(first, smt.poller);
   }
 
   @Test
